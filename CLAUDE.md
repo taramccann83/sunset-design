@@ -171,7 +171,32 @@ The app is a Progressive Web App. Users can install it on mobile and share URLs 
 - Image share (from Photos/Instagram) — shows image preview, empty form
 - Direct navigation / + button (primary iOS flow) — manual URL paste + camera roll upload
 
-**Scrape-blocked sites:** Many sites (Zara Home, etc.) block server-side scraping. When the Edge Function gets no images, the page shows a prominent "Upload from Camera Roll" button and filters out junk product names (e.g. "Service Unavailable"). The `useScrapePage` hook calls the Edge Function via direct `fetch` (not `supabase.functions.invoke`, which fails with `net::ERR_FAILED` on Vite 8 / Supabase SDK v2).
+**Scrape-blocked sites:** Most large retailers now block server-side scraping (Maisons du Monde, Zara Home, H&M Home, El Corte Ingles, CB2, Etsy, Leroy Merlin and others as of September 2026). They answer a plain fetch with a bot-protection challenge page, usually DataDome, which is valid HTML with no product in it. IKEA still works directly.
+
+The Edge Function handles this in two stages:
+
+1. Direct fetch. Counted as a success only if it yields at least one image or an og:image. A challenge page yields neither, so it is treated as a failure regardless of status code.
+2. Reader fallback. `r.jina.ai` renders the page and returns HTML. Free, no key, no account. Clears the softer blocks (Zara Home, CB2) but not DataDome.
+3. Rescue provider fallback. Runs a real browser that solves the challenge. Only fires after steps 1 and 2 fail, so unblocked stores never cost a credit. Requires one provider secret in the Supabase dashboard (Edge Functions > Secrets), and nothing is configured today. Four are supported and the first key found wins, so switching vendors needs no code change:
+
+   | Provider | Secret name |
+   |---|---|
+   | Scrapfly | `SCRAPFLY_API_KEY` |
+   | ScraperAPI | `SCRAPERAPI_KEY` |
+   | ZenRows | `ZENROWS_API_KEY` |
+   | Scrape.do | `SCRAPEDO_API_KEY` |
+
+   Note that Scrapfly puts new accounts, free ones included, through a manual KYC review before issuing a working key. With no key set the function returns `error: 'blocked_no_fallback'` and still works for everything else.
+
+Requests are proxied from the matching country (`.pt` domains and `/PT/` paths go through Portugal), which also helps with the geo-restricted Portuguese shops.
+
+**The iPhone route around all of this:** an iOS Shortcut reads the product details out of the page already open in Safari and hands them to `/share` as query parameters, skipping the fetch entirely. No key, no account, and it beats DataDome because your own browser did the loading. Script and setup steps in `docs/ios-shortcut.md`. `ShareTarget.tsx` checks for a `url` query parameter before anything else and prefills from `image`, `name`, `store`, `price` and `currency` when they are present.
+
+On desktop the Chrome extension already sidesteps the problem the same way, by reading the live DOM.
+
+The response carries `blocked` (the store refused the direct fetch) and `via` (`direct`, `reader`, or the provider name). On total failure it returns `error: 'blocked'`, a null `productName` so junk titles like "maisonsdumonde.com" never reach the form, and the store name derived from the domain so the pin keeps something usable. The page then shows "This store blocks automatic fetching" and the "Upload from Camera Roll" button.
+
+The `useScrapePage` hook calls the Edge Function via direct `fetch` (not `supabase.functions.invoke`, which fails with `net::ERR_FAILED` on Vite 8 / Supabase SDK v2).
 
 **Icons:** `public/pwa-192x192.png`, `public/pwa-512x512.png`, `public/apple-touch-icon.png` — all from `~/Desktop/Icon 2.png`
 
@@ -209,7 +234,7 @@ Toasts auto-dismiss after 3 seconds with slide-up/slide-down animations. Positio
 ### Supabase Edge Functions
 
 - `scrape-images` — fetches any webpage URL and extracts image URLs (used by Mood Board's "Browse URL" flow)
-- `scrape-page` — fetches URL, extracts images + metadata (JSON-LD, OG tags, price, store, product name). Used by Share Target and any future URL-based pin creation. JWT disabled (called from PWA with anon key).
+- `scrape-page` — fetches URL, extracts images + metadata (JSON-LD, OG tags, price, store, product name). Falls back to Scrapfly for stores that block direct fetches, see Scrape-blocked sites above. Used by Share Target and any future URL-based pin creation. JWT disabled (called from PWA with anon key).
 
 ### Layout Note
 

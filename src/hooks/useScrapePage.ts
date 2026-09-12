@@ -7,6 +7,8 @@ export interface ScrapeResult {
   price: number | null
   currency: string | null
   storeName: string | null
+  blocked?: boolean
+  via?: 'direct' | 'scrapfly'
 }
 
 const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL

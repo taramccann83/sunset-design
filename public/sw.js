@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sunset-design-v1'
+const CACHE_NAME = 'sunset-design-v2'
 const SHARE_CACHE = 'share-target-cache'
 
 // Static assets to precache (app shell)
@@ -38,6 +38,20 @@ self.addEventListener('fetch', (event) => {
   // Share Target: intercept POST to /share
   if (event.request.method === 'POST' && url.pathname === '/share') {
     event.respondWith(handleShareTarget(event.request))
+    return
+  }
+
+  // Uploads must never pass through the worker. Proxying a request that carries
+  // a body breaks it on iOS Safari, and the cache fallback below returns
+  // undefined for a POST, which surfaces as a failed upload with no reason.
+  if (event.request.method !== 'GET') {
+    return
+  }
+
+  // Supabase reads go straight to the network as well, since a cache miss on
+  // one returns undefined and fails the request. Public image URLs are not
+  // matched here, so they still get cached below.
+  if (/\/(rest|functions|auth)\/v1\//.test(url.pathname)) {
     return
   }
 

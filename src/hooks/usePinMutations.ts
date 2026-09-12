@@ -29,6 +29,14 @@ interface UpdatePinInput {
   image_url?: string
 }
 
+// The last storage error, kept so the UI can say why an upload failed instead
+// of showing a generic message.
+let lastUploadError: string | null = null
+
+export function getLastUploadError(): string | null {
+  return lastUploadError
+}
+
 export function usePinMutations() {
   async function createPin(input: CreatePinInput): Promise<Pin | null> {
     const { tags, ...pinData } = input
@@ -80,14 +88,23 @@ export function usePinMutations() {
   }
 
   async function uploadPinImage(file: File): Promise<string | null> {
-    const ext = file.name.split('.').pop()
-    const path = `${crypto.randomUUID()}.${ext}`
+    // iOS hands over files whose name may lack an extension entirely, so trust
+    // the MIME type first and fall back to the name.
+    const fromType = file.type?.split('/')[1]
+    const fromName = file.name?.includes('.') ? file.name.split('.').pop() : null
+    const ext = (fromType || fromName || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg'
+    const path = `${crypto.randomUUID()}.${ext === 'jpeg' ? 'jpg' : ext}`
 
+    lastUploadError = null
     const { error } = await supabase.storage
       .from('pin-images')
-      .upload(path, file)
+      .upload(path, file, { contentType: file.type || 'image/jpeg' })
 
-    if (error) return null
+    if (error) {
+      lastUploadError = error.message
+      console.error('pin image upload failed', error)
+      return null
+    }
 
     const { data } = supabase.storage.from('pin-images').getPublicUrl(path)
     return data.publicUrl

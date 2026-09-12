@@ -3,7 +3,7 @@ import { useShareTarget } from '../hooks/useShareTarget'
 import { useScrapePage } from '../hooks/useScrapePage'
 import { useBoards } from '../hooks/useBoards'
 import { useTags } from '../hooks/useTags'
-import { usePinMutations } from '../hooks/usePinMutations'
+import { usePinMutations, getLastUploadError } from '../hooks/usePinMutations'
 import type { PinStatus, Currency } from '../types'
 import Button from '../components/Button'
 import Tag from '../components/Tag'
@@ -62,6 +62,28 @@ export default function ShareTarget() {
   // Determine mode from share data
   useEffect(() => {
     if (shareLoading) return
+
+    // Handoff from the iOS Shortcut. The phone already read the page in Safari,
+    // so trust what it sends and skip the fetch the store would have blocked.
+    const params = new URLSearchParams(window.location.search)
+    const handoffUrl = params.get('url')
+    if (handoffUrl) {
+      setMode('url')
+      setSourceUrl(handoffUrl)
+      const image = params.get('image')
+      const name = params.get('name')
+      const store = params.get('store')
+      const handoffPrice = params.get('price')
+      const handoffCurrency = params.get('currency')
+      if (image) setSelectedImage(image)
+      if (name) setProductName(name)
+      if (store) setStoreName(store)
+      if (handoffPrice) setPrice(handoffPrice)
+      if (handoffCurrency === 'EUR' || handoffCurrency === 'USD') setCurrency(handoffCurrency)
+      // Nothing usable came across, so fall back to scraping after all.
+      if (!image) scrape(handoffUrl)
+      return
+    }
 
     if (!shareData) {
       setMode('manual')
@@ -221,7 +243,8 @@ export default function ShareTarget() {
       }
 
       if (!imageUrl) {
-        setSaveError('Image upload failed. Please try again.')
+        const reason = getLastUploadError()
+        setSaveError(reason ? `Image upload failed: ${reason}` : 'Image upload failed. Please try again.')
         setSaving(false)
         return
       }
@@ -378,10 +401,16 @@ export default function ShareTarget() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.41a2.25 2.25 0 013.182 0l2.909 2.91M3.75 21h16.5A2.25 2.25 0 0022.5 18.75V5.25A2.25 2.25 0 0020.25 3H3.75A2.25 2.25 0 001.5 5.25v13.5A2.25 2.25 0 003.75 21z" />
             </svg>
             <p className="text-sm font-sans font-medium text-on-surface">
-              {scrapeError ? "This site blocked the image fetch" : "No product image found"}
+              {scrapeError?.startsWith('blocked')
+                ? 'This store blocks automatic fetching'
+                : scrapeError === 'not_html'
+                  ? 'That link is not a product page'
+                  : 'No product image found'}
             </p>
             <p className="text-xs text-on-surface-variant mt-1 mb-4">
-              Save the image from the product page, then upload it here
+              {scrapeError?.startsWith('blocked')
+                ? 'The link and store are saved. Add the photo from the product page.'
+                : 'Save the image from the product page, then upload it here'}
             </p>
             <button
               onClick={() => fileInputRef.current?.click()}
