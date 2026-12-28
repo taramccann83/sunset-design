@@ -71,9 +71,7 @@ create table if not exists inspo_images (
   updated_at timestamptz not null default now()
 );
 
--- RLS: allow all access (no auth)
 alter table inspo_images enable row level security;
-create policy "Allow all" on inspo_images for all using (true) with check (true);
 
 -- App settings (key-value store for master budget, currency preference, etc.)
 create table if not exists app_settings (
@@ -82,4 +80,22 @@ create table if not exists app_settings (
 );
 
 alter table app_settings enable row level security;
-create policy "Allow all" on app_settings for all using (true) with check (true);
+
+-- Access: owner only. This Supabase project is shared with other apps, so being
+-- signed in is not enough. Replace OWNER_USER_ID with the owner's auth.users id.
+alter table boards enable row level security;
+alter table pins enable row level security;
+alter table pin_tags enable row level security;
+create policy "Sunset owner only" on boards for all to authenticated
+  using ((select auth.uid()) = 'OWNER_USER_ID'::uuid) with check ((select auth.uid()) = 'OWNER_USER_ID'::uuid);
+create policy "Sunset owner only" on pins for all to authenticated
+  using ((select auth.uid()) = 'OWNER_USER_ID'::uuid) with check ((select auth.uid()) = 'OWNER_USER_ID'::uuid);
+create policy "Sunset owner only" on pin_tags for all to authenticated
+  using ((select auth.uid()) = 'OWNER_USER_ID'::uuid) with check ((select auth.uid()) = 'OWNER_USER_ID'::uuid);
+create policy "Sunset owner only" on inspo_images for all to authenticated
+  using ((select auth.uid()) = 'OWNER_USER_ID'::uuid) with check ((select auth.uid()) = 'OWNER_USER_ID'::uuid);
+create policy "Sunset owner only" on app_settings for all to authenticated
+  using ((select auth.uid()) = 'OWNER_USER_ID'::uuid) with check ((select auth.uid()) = 'OWNER_USER_ID'::uuid);
+create policy "Sunset owner only" on storage.objects for all to authenticated
+  using (bucket_id in ('pin-images', 'inspo-images', 'page-snapshots') and (select auth.uid()) = 'OWNER_USER_ID'::uuid)
+  with check (bucket_id in ('pin-images', 'inspo-images', 'page-snapshots') and (select auth.uid()) = 'OWNER_USER_ID'::uuid);
