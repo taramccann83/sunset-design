@@ -29,9 +29,9 @@ A two-part tool:
 
 ## 2. Target User
 
-- **Solo user:** Tara McCann (private tool, no auth required)
+- **Solo user:** Tara McCann (private tool, sign-in required)
 - **Devices:** MacBook (primary browsing/pinning), iPhone/iPad (mobile saves via PWA share sheet, gallery browsing)
-- **Access:** Public URL on Netlify, no authentication — obscure URL is sufficient
+- **Access:** Public URL on Netlify, with email and password sign-in. Data is restricted to Tara's account
 
 ---
 

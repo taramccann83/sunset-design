@@ -126,15 +126,21 @@ Read both before making any design or architecture decisions.
 - Pins have a `price_currency` field (EUR or USD) and an optional `exchange_rate` field (snapshots the live rate when pin moves to "ordered" status)
 - Conversion logic: EUR pins display as-is or convert via live rate; USD pins with a locked exchange rate use that rate; USD wishlist pins use the live rate
 
+### Sign-in and Access
+
+- The app is for one person. `AuthGate` (`src/components/AuthGate.tsx`) shows `SignIn` until there is a Supabase session, and keeps the URL so `/share` links survive sign-in.
+- The Supabase project is shared with Tara's Tarot and Rumo, and uses the same account. Sign-out must stay `scope: 'local'` or it signs out the other apps too.
+- Row Level Security: `boards`, `pins`, `pin_tags`, `inspo_images`, `app_settings` and the three storage buckets each have a "Sunset owner only" policy tied to Tara's user id. "Signed in" alone is not enough, since other apps' users share the project. **Any new table needs the same policy.**
+
 ### Chrome Extension
 
 The extension lives in `extension/` and is loaded unpacked in Chrome (not bundled with the web app).
 
 **Architecture:** Extension pages (popup, confirm) call Supabase REST API directly via `fetch` — no message passing through the service worker. The service worker only handles the right-click context menu and opening the confirm window. This avoids MV3 service worker sleep issues.
 
-**No ES module imports in extension pages.** Popup and confirm scripts are self-contained with inline Supabase credentials and API calls. Module imports fail silently in extension page contexts.
+**No ES module imports in extension pages.** Popup and confirm scripts have inline Supabase config and API calls, and load `lib/auth.js` with a plain script tag for sign-in (`SunsetAuth.requireToken()`). Module imports fail silently in extension page contexts.
 
-**Storage RLS:** The `pin-images` and `page-snapshots` buckets require public SELECT, INSERT, UPDATE, and DELETE policies on `storage.objects`.
+**Storage RLS:** Only the owner can list, upload, replace or delete files in `pin-images`, `inspo-images` and `page-snapshots`. The buckets are public, so anyone with an exact image URL can view that image.
 
 **Tag UI:** Both popup and confirm forms show existing tags as clickable pills (fetched from `pin_tags` table). New tags can be typed and added with Enter.
 
