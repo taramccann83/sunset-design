@@ -1,5 +1,8 @@
 import { fetchBoards, uploadImageFromUrl, uploadSnapshot, insertPin, insertTags } from './lib/supabase.js'
 
+// Keep the saved session out of reach of content scripts
+chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+
 // Set up the right-click context menu
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.create({

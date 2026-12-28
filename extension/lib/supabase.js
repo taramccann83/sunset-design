@@ -1,22 +1,25 @@
+import './auth.js'
 import { SUPABASE_URL, SUPABASE_ANON_KEY, STORAGE_BUCKET, SNAPSHOT_BUCKET } from './config.js'
 
-const headers = {
-  'apikey': SUPABASE_ANON_KEY,
-  'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=representation'
+async function authHeaders() {
+  return {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation'
+  }
 }
 
 // Fetch all boards (for the board selector dropdown)
 export async function fetchBoards() {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/boards?order=sort_order.asc`, { headers })
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/boards?order=sort_order.asc`, { headers: await authHeaders() })
   if (!res.ok) throw new Error('Failed to fetch boards')
   return res.json()
 }
 
 // Fetch all existing tags (for autocomplete)
 export async function fetchTags() {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/pin_tags?select=tag&order=tag.asc`, { headers })
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/pin_tags?select=tag&order=tag.asc`, { headers: await authHeaders() })
   if (!res.ok) throw new Error('Failed to fetch tags')
   const rows = await res.json()
   return [...new Set(rows.map(r => r.tag))]
@@ -28,7 +31,7 @@ export async function uploadImage(bucket, fileName, blob) {
     method: 'POST',
     headers: {
       'apikey': SUPABASE_ANON_KEY,
-      'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+      'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
       'Content-Type': blob.type || 'image/png',
       'x-upsert': 'true'
     },
@@ -45,7 +48,7 @@ export async function uploadImage(bucket, fileName, blob) {
 export async function insertPin(pin) {
   const res = await fetch(`${SUPABASE_URL}/rest/v1/pins`, {
     method: 'POST',
-    headers,
+    headers: await authHeaders(),
     body: JSON.stringify(pin)
   })
   if (!res.ok) {
@@ -62,7 +65,7 @@ export async function insertTags(pinId, tags) {
   const rows = tags.map(tag => ({ pin_id: pinId, tag: tag.toLowerCase().trim() }))
   const res = await fetch(`${SUPABASE_URL}/rest/v1/pin_tags`, {
     method: 'POST',
-    headers,
+    headers: await authHeaders(),
     body: JSON.stringify(rows)
   })
   if (!res.ok) {

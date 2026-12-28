@@ -367,3 +367,17 @@ select.input {
   background: var(--ghost-border);
   border-radius: 2px;
 }
+
+/* Sign-in */
+.signin-hint {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--on-surface-variant);
+}
+
+.signout-btn {
+  margin-left: auto;
+  padding: 0;
+  font-size: 12px;
+  flex-shrink: 0;
+}

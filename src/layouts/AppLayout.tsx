@@ -1,5 +1,6 @@
 import { Outlet, NavLink, useLocation, Link } from 'react-router-dom'
 import { useCurrency } from '../contexts/CurrencyContext'
+import { signOut } from '../lib/auth'
 
 const addPinIcon = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -108,6 +109,19 @@ function DesktopRailNav() {
         })}
       </div>
       <CurrencyToggle className="h-10 w-10 hover:bg-white/10 mb-2" />
+      <button
+        type="button"
+        onClick={signOut}
+        className="flex h-10 w-10 items-center justify-center rounded-xl text-white/90 transition-all duration-200 ease-out hover:bg-white/10 hover:text-white cursor-pointer"
+        aria-label="Sign out"
+        title="Sign out"
+      >
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+          <polyline points="16 17 21 12 16 7" />
+          <line x1="21" y1="12" x2="9" y2="12" />
+        </svg>
+      </button>
     </nav>
   )
 }
@@ -166,6 +180,8 @@ function MobileBottomNav() {
 }
 
 export default function AppLayout() {
+  const { pathname } = useLocation()
+
   return (
     <div className="min-h-screen bg-surface">
       <DesktopRailNav />
@@ -174,6 +190,18 @@ export default function AppLayout() {
       {/* Desktop: offset for rail + margins. Mobile: bottom padding for tab bar. */}
       <main className="pb-20 lg:ml-16 lg:pb-8">
         <Outlet />
+        {/* The mobile tab bar is full, so sign out sits at the foot of Home */}
+        {pathname === '/' && (
+          <div className="flex justify-center py-6 lg:hidden">
+            <button
+              type="button"
+              onClick={signOut}
+              className="px-4 py-2 font-sans text-sm text-on-surface-variant hover:text-primary-dark cursor-pointer"
+            >
+              Sign out
+            </button>
+          </div>
+        )}
       </main>
     </div>
   )

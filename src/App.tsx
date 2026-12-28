@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { CurrencyProvider } from './contexts/CurrencyContext'
 import { ToastProvider } from './components/Toast'
+import AuthGate from './components/AuthGate'
 import AppLayout from './layouts/AppLayout'
 
 const Home = lazy(() => import('./pages/Home'))
@@ -14,6 +15,7 @@ const ShareTarget = lazy(() => import('./pages/ShareTarget'))
 
 export default function App() {
   return (
+    <AuthGate>
     <CurrencyProvider>
     <ToastProvider>
     <BrowserRouter>
@@ -33,5 +35,6 @@ export default function App() {
     </BrowserRouter>
     </ToastProvider>
     </CurrencyProvider>
+    </AuthGate>
   )
 }

@@ -1,15 +1,17 @@
 // Popup panel: shows images on the current page, lets you select + save
-// Self-contained — no module imports
+// No module imports. Sign-in comes from lib/auth.js, loaded in popup.html
 
 const SUPABASE_URL = 'https://ijusthxxbsjwetoijhrm.supabase.co'
 const SUPABASE_ANON_KEY = 'sb_publishable_AaJazyqqM66dHWx7ykFS4w_I8-RXmS0'
 const STORAGE_BUCKET = 'pin-images'
 
-const supaHeaders = {
-  'apikey': SUPABASE_ANON_KEY,
-  'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=representation'
+async function authHeaders() {
+  return {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation'
+  }
 }
 
 let selectedImages = new Set()
@@ -24,10 +26,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   $('#pageUrl').textContent = new URL(tab.url).hostname
 
+  $('#signOutBtn').addEventListener('click', async () => {
+    await SunsetAuth.signOut()
+    window.close()
+  })
+
+  // Shows the sign-in form first if needed
+  const headers = await authHeaders()
+
   // Load boards, tags, and page data in parallel
   const [boardsRes, tagsRes, images, meta] = await Promise.all([
-    fetch(`${SUPABASE_URL}/rest/v1/boards?order=sort_order.asc`, { headers: supaHeaders }),
-    fetch(`${SUPABASE_URL}/rest/v1/pin_tags?select=tag&order=tag.asc`, { headers: supaHeaders }),
+    fetch(`${SUPABASE_URL}/rest/v1/boards?order=sort_order.asc`, { headers }),
+    fetch(`${SUPABASE_URL}/rest/v1/pin_tags?select=tag&order=tag.asc`, { headers }),
     chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_IMAGES' }),
     chrome.tabs.sendMessage(tab.id, { type: 'GET_PAGE_META' })
   ])
@@ -211,7 +221,7 @@ async function handleSave() {
         method: 'POST',
         headers: {
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
           'Content-Type': blob.type || 'image/png',
           'x-upsert': 'true'
         },
@@ -238,7 +248,7 @@ async function handleSave() {
 
       const pinRes = await fetch(`${SUPABASE_URL}/rest/v1/pins`, {
         method: 'POST',
-        headers: supaHeaders,
+        headers: await authHeaders(),
         body: JSON.stringify(pinData)
       })
       if (!pinRes.ok) throw new Error(`Insert failed: ${await pinRes.text()}`)
@@ -249,7 +259,7 @@ async function handleSave() {
         const tagRows = tags.map(tag => ({ pin_id: pin.id, tag }))
         await fetch(`${SUPABASE_URL}/rest/v1/pin_tags`, {
           method: 'POST',
-          headers: supaHeaders,
+          headers: await authHeaders(),
           body: JSON.stringify(tagRows)
         })
       }

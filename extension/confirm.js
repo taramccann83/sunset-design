@@ -1,15 +1,18 @@
 // Confirm window: appears after right-clicking an image -> "Pin to Sunset Design"
-// Self-contained — no module imports (avoids ES module issues in extension pages)
+// No module imports (avoids ES module issues in extension pages).
+// Sign-in comes from lib/auth.js, loaded in confirm.html
 
 const SUPABASE_URL = 'https://ijusthxxbsjwetoijhrm.supabase.co'
 const SUPABASE_ANON_KEY = 'sb_publishable_AaJazyqqM66dHWx7ykFS4w_I8-RXmS0'
 const STORAGE_BUCKET = 'pin-images'
 
-const headers = {
-  'apikey': SUPABASE_ANON_KEY,
-  'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
-  'Content-Type': 'application/json',
-  'Prefer': 'return=representation'
+async function authHeaders() {
+  return {
+    'apikey': SUPABASE_ANON_KEY,
+    'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
+    'Content-Type': 'application/json',
+    'Prefer': 'return=representation'
+  }
 }
 
 const $ = (sel) => document.querySelector(sel)
@@ -29,6 +32,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Show preview
   $('#previewImage').src = imageUrl
+
+  // Shows the sign-in form first if needed
+  const headers = await authHeaders()
 
   // Load boards from Supabase
   try {
@@ -145,7 +151,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         method: 'POST',
         headers: {
           'apikey': SUPABASE_ANON_KEY,
-          'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+          'Authorization': `Bearer ${await SunsetAuth.requireToken()}`,
           'Content-Type': blob.type || 'image/png',
           'x-upsert': 'true'
         },
@@ -175,7 +181,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       console.log('[Sunset] Inserting pin:', JSON.stringify(pinData).slice(0, 200))
       const pinRes = await fetch(`${SUPABASE_URL}/rest/v1/pins`, {
         method: 'POST',
-        headers,
+        headers: await authHeaders(),
         body: JSON.stringify(pinData)
       })
       if (!pinRes.ok) {
@@ -190,7 +196,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const tagRows = tags.map(tag => ({ pin_id: pin.id, tag: tag.toLowerCase().trim() }))
         await fetch(`${SUPABASE_URL}/rest/v1/pin_tags`, {
           method: 'POST',
-          headers,
+          headers: await authHeaders(),
           body: JSON.stringify(tagRows)
         })
         console.log('[Sunset] Tags inserted:', tags)
